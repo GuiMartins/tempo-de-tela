@@ -45,8 +45,17 @@ play.google.com, por isso esses ficam de fora.
 Limites do bloqueio por DNS: conexões já abertas continuam até o app resolver o nome de novo (o
 TTL entregue é de no máximo 60 s); dados móveis e DNS IPv6 do roteador escapam; a busca do
 Google (google.com) está em "sistema" e não é bloqueada na pausa. Descoberta por SSDP/NetBIOS ficou de fora (os nomes já vêm de outras fontes).
-Limitação conhecida: apps de computador que consultam o servidor o tempo todo em segundo plano
-(ChatGPT, Claude, WhatsApp Desktop) aparecem com mais tempo do que o uso real.
+Uso real × segundo plano (28/11/2026): três filtros nas sessões. (1) Domínio de "batida": o que o
+aparelho consulta em pelo menos metade das horas em que está na rede (últimos 7 dias, recalculado
+toda hora) não conta (telemetria da Netflix na TV, Slack/GitHub abertos no computador, PS5 em
+repouso). (2) Rajada de um instante só (A + AAAA no mesmo segundo, capa de app na tela inicial da
+TV) não vira sessão: precisa de consultas espalhadas por 30 s. (3) Apps de vídeo com `play:` no
+catálogo (Netflix, Disney+, Prime Video) só contam com a CDN de vídeo tocando; o app da Netflix da
+TV reinicia sozinho a cada ~30 min. Nos dados de 20 a 28/11: 1011 h → 230 h no total; Netflix da TV
+do quarto 156 h → 0 (nunca tocou vídeo); Prime Video sumiu. Limite: mensageiro no celular (WhatsApp)
+usa conexão aberta e quase não consulta DNS ao ser aberto, então aparece pouco.
+Ligou/desligou: o resumo do dia traz os períodos de uso de cada aparelho (pausas de até 20 min
+emendadas), na aba Hoje, na tela da pessoa e na ficha do aparelho.
 
 Voltar ao Pi-hole: `docker stop tempo-de-tela`, `docker update --restart unless-stopped pihole`,
 `docker start pihole`.

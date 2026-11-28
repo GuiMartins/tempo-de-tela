@@ -130,7 +130,8 @@ private fun PersonTodayCard(person: Person, today: PersonToday?, state: UiState,
                     when {
                         devices.isEmpty() -> "Nenhum aparelho vinculado"
                         today == null || today.totalSec == 0L -> "Sem uso hoje"
-                        else -> "Última atividade às ${clock(today.lastActivity)}"
+                        !today.nowApp.isNullOrBlank() -> "Das ${clock(today.firstActivity)} até agora"
+                        else -> "Das ${clock(today.firstActivity)} às ${clock(today.lastActivity)}"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -156,6 +157,12 @@ private fun PersonTodayCard(person: Person, today: PersonToday?, state: UiState,
                 Icon(Icons.Outlined.Block, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                 Text(block, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
             }
+        }
+        val used = today?.devices.orEmpty()
+        if (used.isNotEmpty()) {
+            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Text("Ligou e desligou", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+            DevicePeriodsList(used, devices, now)
         }
         val limits = today?.limits.orEmpty()
         if (limits.isNotEmpty()) {

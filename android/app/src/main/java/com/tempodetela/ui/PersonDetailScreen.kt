@@ -77,6 +77,7 @@ fun PersonDetailScreen(
     blockStatus: String = "",
     blockedToday: Int = 0,
     onPause: (Int) -> Unit = {},
+    devices: List<com.tempodetela.data.Device> = emptyList(),
 ) {
     var choosingPause by remember { mutableStateOf(false) }
     var rules by remember { mutableStateOf<PersonRules?>(null) }
@@ -176,7 +177,7 @@ fun PersonDetailScreen(
                     week = false
                 }
             } else {
-                DayContent(s, date, rules, catalog)
+                DayContent(s, date, rules, catalog, devices)
             }
             val mine = events.filter { it.personId == person.id }
             if (mine.isNotEmpty()) AlertsCard(mine)
@@ -248,12 +249,24 @@ private fun AppsCard(s: UsageSummary, title: String) {
 }
 
 @Composable
-private fun DayContent(s: UsageSummary, date: LocalDate, rules: PersonRules?, catalog: AppCatalog) {
+private fun DayContent(s: UsageSummary, date: LocalDate, rules: PersonRules?, catalog: AppCatalog, devices: List<com.tempodetela.data.Device>) {
     TotalHeader(
         s.totalSec,
         if (s.totalSec > 0) "Das ${clock(s.firstActivity)} às ${clock(s.lastActivity)}" else "Sem uso registrado",
         s.previousTotalSec, if (date == LocalDate.now()) "que ontem até esta hora" else "que no dia anterior",
     )
+    if (s.devices.isNotEmpty()) {
+        AppCard(Modifier.fillMaxWidth()) {
+            Text("Ligou e desligou", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 12.dp))
+            DevicePeriodsList(s.devices, devices)
+            Text(
+                "Pausas de até 20 min contam como o mesmo período.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+    }
     val limits = rules?.limits.orEmpty()
     if (limits.isNotEmpty()) {
         AppCard(Modifier.fillMaxWidth()) {

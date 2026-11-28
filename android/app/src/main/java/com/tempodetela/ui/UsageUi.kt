@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tempodetela.data.AppUsage
 import com.tempodetela.data.DayUsage
+import com.tempodetela.data.Device
+import com.tempodetela.data.DevicePeriods
 import com.tempodetela.data.SessionView
 import java.time.Instant
 import java.time.LocalDate
@@ -92,6 +94,40 @@ private val hm = DateTimeFormatter.ofPattern("HH:mm")
 private val ptBR = Locale("pt", "BR")
 
 fun clock(epochSec: Long): String = if (epochSec <= 0) "—" else Instant.ofEpochSecond(epochSec).atZone(zone).format(hm)
+
+/** Período que terminou há menos disso ainda está em uso (a sessão acaba 1 min após a última consulta). */
+private const val ONGOING_SEC = 90
+
+/** "08:10–09:55, 19:02–agora": quando o aparelho ligou e desligou. */
+fun periodsText(d: DevicePeriods, now: Long = nowSec()): String =
+    d.periods.joinToString(", ") { p ->
+        clock(p.start) + "–" + if (now - p.end < ONGOING_SEC) "agora" else clock(p.end)
+    }
+
+/** Um aparelho por linha com os horários em que ligou e desligou e o tempo de uso. */
+@Composable
+fun DevicePeriodsList(list: List<DevicePeriods>, devices: List<Device>, now: Long = nowSec()) {
+    val byId = devices.associateBy { it.id }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        list.forEach { d ->
+            val device = byId[d.deviceId]
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(
+                    kindIcon(device?.effectiveKind.orEmpty()), null, Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        device?.displayName ?: "Aparelho ${d.deviceId}",
+                        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(periodsText(d, now), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                }
+                Text(formatDuration(d.sec), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
 
 fun dayLabel(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
     today -> "Hoje"

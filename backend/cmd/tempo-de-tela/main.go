@@ -151,6 +151,11 @@ func run(ctx context.Context, dataDir, dnsAddr, webAddr string, lanEnabled bool,
 	enrichDone, alertsDone := make(chan struct{}), make(chan struct{})
 	go func() { defer close(enrichDone); enrich.Run(enrichCtx, st) }()
 	go func() { defer close(alertsDone); alerts.Run(enrichCtx, st, catalogs) }()
+	backgroundDone := make(chan struct{})
+	go func() {
+		defer close(backgroundDone)
+		st.RunBackground(enrichCtx, func(err error) { slog.Warn("domínios de segundo plano", "erro", err) })
+	}()
 	policyDone := make(chan struct{})
 	go func() { defer close(policyDone); blocks.Run(enrichCtx) }()
 	// Telegram com problema não pode derrubar o DNS da casa: sem ele, os alertas seguem pelo app.
@@ -160,7 +165,14 @@ func run(ctx context.Context, dataDir, dnsAddr, webAddr string, lanEnabled bool,
 	}
 	telegramDone := make(chan struct{})
 	go func() { defer close(telegramDone); telegram.Run(enrichCtx) }()
-	defer func() { stopEnrich(); <-enrichDone; <-alertsDone; <-policyDone; <-telegramDone }()
+	defer func() {
+		stopEnrich()
+		<-enrichDone
+		<-alertsDone
+		<-policyDone
+		<-telegramDone
+		<-backgroundDone
+	}()
 
 	lanCtx, stopLAN := context.WithCancel(ctx)
 	lan, lanDone := collectors.Start(lanCtx, st, cfg.Get, lanEnabled, lanInterface)

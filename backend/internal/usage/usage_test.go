@@ -90,3 +90,64 @@ func TestUnclassifiedSites(t *testing.T) {
 		t.Fatalf("não classificados = %+v", got)
 	}
 }
+
+func TestBackgroundNoise(t *testing.T) {
+	cat, _ := catalog.Builtin()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.FixedZone("BRT", -3*3600))
+	at := func(h, m, s int) int64 { return day.Unix() + int64(h*3600+m*60+s) }
+	var hits []store.Hit
+	// Tela inicial da TV buscando capas do Prime Video: A + AAAA no mesmo segundo, nada depois.
+	hits = append(hits, store.Hit{TS: at(9, 17, 37), DeviceID: 1, Domain: "cloudfront.xp-assets.aiv-cdn.net"},
+		store.Hit{TS: at(9, 17, 37), DeviceID: 1, Domain: "cloudfront.xp-assets.aiv-cdn.net"})
+	// App da Netflix da TV reiniciando sozinho: menu e telemetria por 6 min, sem vídeo.
+	for s := 0; s < 360; s += 20 {
+		hits = append(hits, store.Hit{TS: at(3, 45, s), DeviceID: 1, Domain: "uiboot.netflix.com"},
+			store.Hit{TS: at(3, 45, s+1), DeviceID: 1, Domain: "cdn-0.nflximg.com"})
+	}
+	// Netflix assistida de verdade: a CDN de vídeo a cada minuto, das 21:54 às 22:08.
+	for m := 0; m <= 14; m++ {
+		hits = append(hits, store.Hit{TS: at(21, 54+m, 10), DeviceID: 1, Domain: "ipv4-c127-gru005-ix.1.oca.nflxvideo.net"},
+			store.Hit{TS: at(21, 54+m, 12), DeviceID: 1, Domain: "nrdp25.logs.netflix.com"})
+	}
+	// Disney+ no tablet às 8h e às 8:30: dois usos com 20 min de pausa viram um período "ligado".
+	for m := 0; m <= 10; m++ {
+		hits = append(hits, store.Hit{TS: at(8, m, 0), DeviceID: 2, Domain: "vod-dsc.media.dssott.com"})
+		hits = append(hits, store.Hit{TS: at(8, 30+m, 0), DeviceID: 2, Domain: "vod-dsc.media.dssott.com"})
+	}
+	sortHits(hits)
+
+	sessions := Sessionize(hits, cat)
+	var netflix, disney int
+	for _, s := range sessions {
+		switch s.AppID {
+		case "netflix":
+			netflix++
+			if s.Start != at(21, 54, 10) || s.End != at(22, 8, 10)+tail {
+				t.Errorf("Netflix = %d–%d", s.Start, s.End)
+			}
+		case "disney":
+			disney++
+		default:
+			t.Errorf("sessão de segundo plano contou: %+v", s)
+		}
+	}
+	if netflix != 1 || disney != 2 {
+		t.Fatalf("sessões = %+v", sessions)
+	}
+	// O aviso de app de sistema continua pegando uma rajada (ex.: uma pesquisa no Google na TV).
+	if all := SessionizeAll([]store.Hit{{TS: at(10, 0, 0), DeviceID: 1, Domain: "www.google.com.br"}, {TS: at(10, 0, 0), DeviceID: 1, Domain: "ogs.google.com"}}, cat); len(all) != 1 {
+		t.Errorf("SessionizeAll da rajada = %+v", all)
+	}
+
+	sum := Summarize(sessions, cat, day, 1)
+	if len(sum.Devices) != 2 {
+		t.Fatalf("aparelhos = %+v", sum.Devices)
+	}
+	tablet := sum.Devices[0] // 22 min de uso, mais que os 15 da TV
+	if tablet.DeviceID != 2 || len(tablet.Periods) != 1 || tablet.Periods[0] != (Period{at(8, 0, 0), at(8, 41, 0)}) {
+		t.Errorf("períodos do tablet = %+v", tablet)
+	}
+	if tv := sum.Devices[1]; tv.DeviceID != 1 || len(tv.Periods) != 1 || tv.Periods[0].Start != at(21, 54, 10) {
+		t.Errorf("períodos da TV = %+v", tv)
+	}
+}

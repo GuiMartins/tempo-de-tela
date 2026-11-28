@@ -87,6 +87,7 @@ fun MainScreen(vm: AppViewModel) {
             blockStatus = state.today.firstOrNull { it.personId == detail.id }?.block.orEmpty(),
             blockedToday = state.today.firstOrNull { it.personId == detail.id }?.blockedToday ?: 0,
             onPause = { minutes -> vm.pause(detail, minutes) },
+            devices = state.devices,
         )
         openPerson?.let { id -> PersonSheetHost(vm, state, id, onClose = { openPerson = null }, onDeleted = { detailPerson = null }) }
         return

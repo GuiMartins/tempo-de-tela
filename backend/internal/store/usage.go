@@ -5,7 +5,8 @@ import (
 	"time"
 )
 
-// Hit é uma consulta respondida, com o domínio, para montar as sessões de uso.
+// Hit é uma consulta respondida, com o domínio, para montar as sessões de uso. Consultas a
+// domínios de segundo plano do aparelho (RefreshBackground) ficam de fora.
 type Hit struct {
 	TS       int64
 	DeviceID int64
@@ -44,7 +45,9 @@ func (s *Store) hits(ctx context.Context, query string, args ...any) ([]Hit, err
 		if err := rows.Scan(&h.TS, &h.DeviceID, &h.Domain); err != nil {
 			return nil, err
 		}
-		out = append(out, h)
+		if !s.isBackground(h.DeviceID, h.Domain) {
+			out = append(out, h)
+		}
 	}
 	return out, rows.Err()
 }

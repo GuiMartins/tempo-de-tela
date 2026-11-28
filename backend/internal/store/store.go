@@ -21,6 +21,8 @@ type Store struct {
 	DB *sql.DB
 	// isSelf diz se o IP é deste servidor (loopback, IPs do host, containers Docker).
 	isSelf atomic.Pointer[func(netip.Addr) bool]
+	// background: domínios de segundo plano de cada aparelho (fora das sessões de uso).
+	background atomic.Pointer[backgroundSet]
 }
 
 // SelfKey é a chave do aparelho que representa este servidor e seus containers.

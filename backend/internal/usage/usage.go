@@ -3,7 +3,8 @@
 // A duração é estimada: consultas do mesmo app no mesmo aparelho formam uma sessão enquanto o
 // intervalo entre elas for menor que o gap da categoria; a sessão termina 1 min depois da última
 // consulta (o DNS do app entrega TTL de no máximo 60 s, então quem está usando pergunta de novo).
-// Uma consulta isolada não vira sessão: costuma ser o app sincronizando em segundo plano.
+// Consultas de um instante só (uma rajada, como A + AAAA no mesmo segundo) não viram sessão:
+// costumam ser o app sincronizando em segundo plano ou a tela inicial da TV buscando capas.
 package usage
 
 import (
@@ -20,8 +21,13 @@ import (
 )
 
 const (
-	tail       = 60 // segundos contados depois da última consulta
+	tail = 60 // segundos contados depois da última consulta
+	// minSpan: a sessão precisa de consultas espalhadas por pelo menos isso (segundos).
+	minSpan = 30
+	// minQueries vale para o SessionizeAll (avisos de apps de sistema, ex.: uma pesquisa no Google).
 	minQueries = 2
+	// onJoinGap: usos do mesmo aparelho separados por até isso formam um período "ligado".
+	onJoinGap = 20 * 60
 )
 
 // Catalogs mantém o catálogo atual (embutido + regras do usuário) e recarrega quando muda.
@@ -90,7 +96,7 @@ func sessionize(hits []store.Hit, cat *catalog.Catalog, includeIgnored bool) []S
 	open := map[key]*Session{}
 	var out []Session
 	closeSession := func(s *Session) {
-		if s.Queries >= minQueries {
+		if (includeIgnored && s.Queries >= minQueries) || s.End-s.Start >= minSpan {
 			s.End += tail
 			out = append(out, *s)
 		}
@@ -101,7 +107,7 @@ func sessionize(hits []store.Hit, cat *catalog.Catalog, includeIgnored bool) []S
 			continue
 		}
 		category := cat.Category(app.Category)
-		if category == nil || (category.Ignore && !includeIgnored) {
+		if category == nil || (category.Ignore && !includeIgnored) || !app.Playing(h.Domain) {
 			continue
 		}
 		k := key{h.DeviceID, app.ID}
@@ -141,6 +147,20 @@ type DayUsage struct {
 	Sec  int64  `json:"sec"`
 }
 
+// Period é um intervalo de uso.
+type Period struct {
+	Start int64 `json:"start"`
+	End   int64 `json:"end"`
+}
+
+// DevicePeriods são os períodos em que o aparelho foi usado no dia ("ligou às 19:02, desligou às
+// 22:40"): o uso dele com pausas de até 20 min emendadas.
+type DevicePeriods struct {
+	DeviceID int64    `json:"device_id"`
+	Sec      int64    `json:"sec"`
+	Periods  []Period `json:"periods"`
+}
+
 type SessionView struct {
 	AppID    string `json:"app_id"`
 	AppName  string `json:"app_name"`
@@ -163,6 +183,7 @@ type Summary struct {
 	Daily         []DayUsage      `json:"daily"`
 	Heatmap       [][]int         `json:"heatmap,omitempty"`
 	Sessions      []SessionView   `json:"sessions,omitempty"`
+	Devices       []DevicePeriods `json:"devices,omitempty"`
 	Estimated     bool            `json:"estimated"`
 	// PreviousTotalSec é o total do período anterior de mesmo tamanho (ontem, semana passada).
 	PreviousTotalSec int64 `json:"previous_total_sec"`
@@ -181,6 +202,7 @@ func Summarize(sessions []Session, cat *catalog.Catalog, from time.Time, days in
 	byApp := map[string][]interval{}
 	sessionsByApp := map[string]int{}
 	byCategory := map[string][]interval{}
+	byDevice := map[int64][]interval{}
 	for _, s := range sessions {
 		iv, ok := clip(interval{s.Start, s.End}, from.Unix(), to.Unix())
 		if !ok {
@@ -194,6 +216,7 @@ func Summarize(sessions []Session, cat *catalog.Catalog, from time.Time, days in
 		byApp[app.ID] = append(byApp[app.ID], iv)
 		sessionsByApp[app.ID]++
 		byCategory[app.Category] = append(byCategory[app.Category], iv)
+		byDevice[s.DeviceID] = append(byDevice[s.DeviceID], iv)
 		if days == 1 {
 			sum.Sessions = append(sum.Sessions, SessionView{app.ID, app.Name, app.Category, s.DeviceID, iv.start, iv.end})
 		}
@@ -235,8 +258,34 @@ func Summarize(sessions []Session, cat *catalog.Catalog, from time.Time, days in
 	}
 	if days > 1 {
 		sum.Heatmap = heatmap(merged, from.Location())
+	} else {
+		sum.Devices = devicePeriods(byDevice)
 	}
 	return sum
+}
+
+// devicePeriods emenda o uso de cada aparelho em períodos, do aparelho mais usado pro menos.
+func devicePeriods(byDevice map[int64][]interval) []DevicePeriods {
+	out := []DevicePeriods{}
+	for id, ivs := range byDevice {
+		d := DevicePeriods{DeviceID: id}
+		for _, iv := range union(ivs) {
+			d.Sec += iv.end - iv.start
+			if n := len(d.Periods); n > 0 && iv.start-d.Periods[n-1].End <= onJoinGap {
+				d.Periods[n-1].End = iv.end
+			} else {
+				d.Periods = append(d.Periods, Period{iv.start, iv.end})
+			}
+		}
+		out = append(out, d)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Sec != out[j].Sec {
+			return out[i].Sec > out[j].Sec
+		}
+		return out[i].DeviceID < out[j].DeviceID
+	})
+	return out
 }
 
 func heatmap(merged []interval, loc *time.Location) [][]int {

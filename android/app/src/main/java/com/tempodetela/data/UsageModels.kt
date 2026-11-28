@@ -46,6 +46,17 @@ data class SessionView(
 )
 
 @Serializable
+data class Period(val start: Long, val end: Long)
+
+/** Quando o aparelho foi usado no dia: cada período vai de "ligou" a "desligou". */
+@Serializable
+data class DevicePeriods(
+    @SerialName("device_id") val deviceId: Long,
+    val sec: Long = 0,
+    val periods: List<Period> = emptyList(),
+)
+
+@Serializable
 data class UsageSummary(
     val from: Long = 0,
     val to: Long = 0,
@@ -58,6 +69,7 @@ data class UsageSummary(
     val daily: List<DayUsage> = emptyList(),
     val heatmap: List<List<Int>> = emptyList(),
     val sessions: List<SessionView> = emptyList(),
+    val devices: List<DevicePeriods> = emptyList(),
     val estimated: Boolean = true,
     @SerialName("previous_total_sec") val previousTotalSec: Long = 0,
 )
@@ -66,8 +78,10 @@ data class UsageSummary(
 data class PersonToday(
     @SerialName("person_id") val personId: Long,
     @SerialName("total_sec") val totalSec: Long = 0,
+    @SerialName("first_activity") val firstActivity: Long = 0,
     @SerialName("last_activity") val lastActivity: Long = 0,
     @SerialName("top_apps") val topApps: List<AppUsage> = emptyList(),
+    val devices: List<DevicePeriods> = emptyList(),
     @SerialName("now_app") val nowApp: String = "",
     val limits: List<LimitUse> = emptyList(),
     /** Bloqueio valendo agora ("Internet pausada até 21:30"); vazio se nenhum. */

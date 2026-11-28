@@ -4,6 +4,8 @@
 # (youtubei.googleapis.com é YouTube mesmo com googleapis.com em "sistema").
 # Categoria com ignore: true não entra no tempo de tela (telemetria, atualizações,
 # CDNs compartilhadas, anúncios). gap_min: quanto tempo sem consultas fecha uma sessão.
+# play (opcional): domínios que só aparecem com o vídeo tocando; com eles, o resto do app (menu,
+# telemetria, app reiniciando sozinho na TV) não conta como uso.
 # O app Android acrescenta regras e apps próprios por cima deste arquivo.
 
 categories:
@@ -22,10 +24,10 @@ apps:
   # Vídeo
   - {id: youtube, name: YouTube, category: video, domains: [youtube.com, googlevideo.com, ytimg.com, youtubei.googleapis.com, youtube-nocookie.com, yt3.ggpht.com, youtubekids.com, youtu.be]}
   - {id: youtube-music, name: YouTube Music, category: music, domains: [music.youtube.com]}
-  - {id: netflix, name: Netflix, category: video, domains: [netflix.com, nflxso.net, nflximg.com, nflxvideo.net, nflxext.com, netflix.net]}
+  - {id: netflix, name: Netflix, category: video, domains: [netflix.com, nflxso.net, nflximg.com, nflxvideo.net, nflxext.com, netflix.net], play: [nflxvideo.net]}
   - {id: globoplay, name: Globoplay, category: video, domains: [globoplay.globo.com, video.globo.com, globo.com, glbimg.com, globoid.globo.com]}
-  - {id: disney, name: Disney+, category: video, domains: [disneyplus.com, disney-plus.net, bamgrid.com, dssott.com, starplus.com]}
-  - {id: prime-video, name: Prime Video, category: video, domains: [primevideo.com, aiv-cdn.net, aiv-delivery.net, pv-cdn.net]}
+  - {id: disney, name: Disney+, category: video, domains: [disneyplus.com, disney-plus.net, bamgrid.com, dssott.com, starplus.com], play: [media.dssott.com, playback.edge.bamgrid.com]}
+  - {id: prime-video, name: Prime Video, category: video, domains: [primevideo.com, aiv-cdn.net, aiv-delivery.net, pv-cdn.net], play: [aiv-delivery.net, pv-cdn.net]}
   - {id: max, name: Max, category: video, domains: [max.com, hbomax.com, hbomaxcdn.com, discomax.com]}
   - {id: crunchyroll, name: Crunchyroll, category: video, domains: [crunchyroll.com, vrv.co]}
   - {id: twitch, name: Twitch, category: video, domains: [twitch.tv, ttvnw.net, jtvnw.net]}
@@ -115,6 +117,12 @@ apps:
     name: Aparelhos da casa (fabricantes)
     category: system
     domains: [lge.com, lgsmartad.com, lgsmartplatform.com, wiselg.com, lgthinq.com, alphonso.tv, samsung.com, samsungiotcloud.com, samsunghrm.com, samsungcloudsolution.com, samsungotn.net, cspserver.net, xiaomi.com, mi.com, miwifi.com, bambulab.com, meethue.com, ecoflow.com, tuyaus.com, tuya.com, ueiwsp.com, tailscale.com, tailscale.io, nvidia.com, gigabyte.com, lgeapi.com, lgtviot.com, smartthings.com, samsungcloud.com, samsungapps.com, samsungelectronics.com, bblmw.com, amazontrust.com, ssl-images-amazon.com, media-amazon.com, cloud.microsoft, golang.org, alexa.amazon.com, roku.com, sonos.com, hp.com, epson.com, brother.com, bixbyllm.com, icewhale.io]
+  # Telemetria e serviços dos aparelhos e apps da Amazon (Echo, Prime Video da TV, app de compras
+  # em segundo plano): sem isso a Alexa e a TV contavam como horas de "Amazon" em compras.
+  - id: system-amazon
+    name: Serviços Amazon
+    category: system
+    domains: [unagi-na.amazon.com, unagi.amazon.com, unagi.amazon.com.br, fls-na.amazon.com, fls-na.amazon.com.br, device-messaging-na.amazon.com, device-metrics-us.amazon.com, todo-ta-g7g.amazon.com, cde-ta-g7g.amazon.com, dcape-na.amazon.com, kwis-opf.amazon.com, pins.amazon.com, api.amazon.com, arcus-uswest.amazon.com, msh.amazon.com, msh.amazon.com.br, mads.amazon.com, sponsored-ads.amazon.com.br]
   - {id: system-ignored, name: Ignorados por você, category: system, domains: []}
   # Página de pesquisa do Google aberta num navegador (busca, barra do Google, miniaturas). O
   # navegador das TVs LG não tem domínio próprio: é assim que dá pra saber que ele foi usado. Fica

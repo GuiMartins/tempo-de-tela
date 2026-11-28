@@ -351,10 +351,13 @@ func (h *handler) deviceUsage(w http.ResponseWriter, r *http.Request) {
 }
 
 type personToday struct {
-	PersonID     int64            `json:"person_id"`
-	TotalSec     int64            `json:"total_sec"`
-	LastActivity int64            `json:"last_activity"`
-	TopApps      []usage.AppUsage `json:"top_apps"`
+	PersonID      int64            `json:"person_id"`
+	TotalSec      int64            `json:"total_sec"`
+	FirstActivity int64            `json:"first_activity"`
+	LastActivity  int64            `json:"last_activity"`
+	TopApps       []usage.AppUsage `json:"top_apps"`
+	// Devices: quando cada aparelho da pessoa foi ligado e desligado hoje (períodos de uso).
+	Devices []usage.DevicePeriods `json:"devices"`
 	// NowApp é o app em uso agora (sessão que terminou há menos de 1 min além da folga).
 	NowApp string `json:"now_app"`
 	// Limits: uso de hoje das categorias com limite (e "total"), para as barras de progresso.
@@ -393,7 +396,8 @@ func (h *handler) usageToday(w http.ResponseWriter, r *http.Request) {
 		if len(top) > 3 {
 			top = top[:3]
 		}
-		item := personToday{PersonID: p.ID, TotalSec: sum.TotalSec, LastActivity: sum.LastActivity, TopApps: top, Limits: []limitUse{}}
+		item := personToday{PersonID: p.ID, TotalSec: sum.TotalSec, FirstActivity: sum.FirstActivity,
+			LastActivity: sum.LastActivity, TopApps: top, Devices: sum.Devices, Limits: []limitUse{}}
 		cutoff := time.Now().Add(-90 * time.Second).Unix()
 		for _, s := range sum.Sessions {
 			if s.End >= cutoff {

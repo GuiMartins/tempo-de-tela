@@ -25,7 +25,11 @@ type App struct {
 	Name     string   `yaml:"name" json:"name"`
 	Category string   `yaml:"category" json:"category"`
 	Domains  []string `yaml:"domains" json:"domains"`
-	Custom   bool     `yaml:"-" json:"custom"`
+	// Play: domínios que só aparecem quando o conteúdo está tocando (a CDN de vídeo). Se o app
+	// tem, só eles contam como uso: o resto é o app aberto em segundo plano (a Netflix da TV
+	// reinicia e manda telemetria o dia inteiro, mesmo sem ninguém assistindo).
+	Play   []string `yaml:"play" json:"play,omitempty"`
+	Custom bool     `yaml:"-" json:"custom"`
 }
 
 // Rule é uma classificação feita pelo usuário: domínio (e subdomínios) → app.
@@ -112,6 +116,22 @@ func (c *Catalog) Match(domain string) *App {
 }
 
 func (c *Catalog) App(id string) *App { return c.apps[id] }
+
+// Playing diz se a consulta conta como uso do app: sempre, se ele não tem domínios de Play; senão,
+// só se o domínio é um deles (ou subdomínio).
+func (a *App) Playing(domain string) bool {
+	if len(a.Play) == 0 {
+		return true
+	}
+	d := normalize(domain)
+	for _, p := range a.Play {
+		p = normalize(p)
+		if d == p || strings.HasSuffix(d, "."+p) {
+			return true
+		}
+	}
+	return false
+}
 
 func (c *Catalog) Category(id string) *Category { return c.categories[id] }
 

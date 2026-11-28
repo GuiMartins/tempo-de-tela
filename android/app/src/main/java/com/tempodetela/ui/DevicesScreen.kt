@@ -294,6 +294,13 @@ fun DeviceSheet(
                             Text("Hoje neste aparelho", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                             Text(formatDuration(u.totalSec), style = MaterialTheme.typography.titleSmall)
                         }
+                        u.devices.firstOrNull { it.deviceId == device.id }?.let { d ->
+                            Text(
+                                "Ligou e desligou: ${periodsText(d)}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(top = 4.dp, bottom = 4.dp),
+                            )
+                        }
                         val maxSec = u.apps.maxOfOrNull { it.sec } ?: 1
                         u.apps.take(3).forEach { AppUsageRow(it, maxSec) }
                     }
